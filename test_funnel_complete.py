@@ -364,13 +364,14 @@ class TestStatsConversion(unittest.TestCase):
     def test_stats_sql_has_tracked_and_reminders(self):
         import docubridge_db_stats as ds
         conn = mock.MagicMock(); cur = conn.cursor.return_value
-        cur.fetchall.side_effect = [[(5, 4)], [], [(2,)], [(1,)], [(0,)], [], []]
+        cur.fetchall.side_effect = [[(5, 4)], [], [(2,)], [(1,)], [(0,)], [], [], [(3,)]]
         with mock.patch.object(ds, "DB_URL", "postgres://x"), \
                 mock.patch.object(ds, "get_conn", return_value=conn), mock.patch.object(ds, "return_conn"):
             r = ds.get_funnel_stats(7)
-        self.assertEqual((r["orders"], r["orders_tracked"], r["reminders"]), (2, 1, 0))
+        self.assertEqual((r["orders"], r["orders_tracked"], r["reminders"], r["site_leads"]), (2, 1, 0, 3))
         sqls = " ".join(c.args[0] for c in cur.execute.call_args_list)
         self.assertIn("EXISTS (SELECT 1 FROM start_events e", sqls)
+        self.assertIn("FROM site_leads", sqls)
 
 
 if __name__ == "__main__":

@@ -78,6 +78,10 @@ def is_unknown_command(text: Optional[str]) -> bool:
     return name is not None and name not in KNOWN_COMMANDS
 
 
+# Admin/group commands registered outside the client funnel (safe to extend).
+KNOWN_COMMANDS.update({"sitelead", "siteleadstatus"})
+
+
 def looks_like_question(text: Optional[str]) -> bool:
     """Heuristic: real question worth sending to AI vs. gibberish."""
     s = (text or "").strip()

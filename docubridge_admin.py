@@ -206,6 +206,7 @@ def format_stats(periods, detail) -> str:
             f"За {st['days']} дн.: стартов {st['starts']} (чатов {st['start_chats']}), "
             f"заявок {st['orders']}{extra}, конверсия {conv}{rem}"
         )
+        lines.append(f"лиды с сайта: {st.get('site_leads', 0)} (за {st['days']} дн.)")
     d = detail["days"]
     lines += ["", f"Старты по меткам ({d} дн.):"]
     lines += [f"• {p}: {n}" for p, n in detail["by_payload"]] or ["• —"]

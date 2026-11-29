@@ -286,12 +286,26 @@ def _digest_line(r: Dict) -> str:
     return " · ".join(parts)
 
 
-def build_digest(rows: List[Dict], day_label: str) -> str:
+def _site_leads_digest_block(site_leads: Optional[List[Dict]] = None) -> List[str]:
+    site_leads = list(site_leads or [])
+    lines = [f"лиды с сайта: {len(site_leads)} (за 24 ч)"]
+    if site_leads:
+        from docubridge_site_leads import digest_site_lead_line
+        shown = site_leads[-DIGEST_SECTION_MAX:]
+        lines += [digest_site_lead_line(r) for r in shown]
+        if len(site_leads) > DIGEST_SECTION_MAX:
+            lines.append(f"…и ещё {len(site_leads) - DIGEST_SECTION_MAX}")
+    return lines
+
+
+def build_digest(rows: List[Dict], day_label: str, site_leads: Optional[List[Dict]] = None) -> str:
     new = [r for r in rows if r.get("is_new")]
     stale = [r for r in rows if not r.get("is_new")
              and (normalize_status(r.get("status")) or "accepted") == "accepted"]
+    site_block = _site_leads_digest_block(site_leads)
     if not new and not stale:
-        return f"📋 Сводка DocuBridge {day_label}: за сутки заявок нет, необработанных нет."
+        return (f"📋 Сводка DocuBridge {day_label}: за сутки заявок нет, необработанных нет.\n"
+                + "\n".join(site_block))
     out = [f"📋 Сводка DocuBridge {day_label} (время — {DISPLAY_TZ_LABEL})", ""]
     for title, items in ((f"Новые за 24 ч ({len(new)}):", new),
                          (f"Не обработаны — «принято» дольше 24 ч ({len(stale)}):", stale)):
@@ -300,6 +314,7 @@ def build_digest(rows: List[Dict], day_label: str) -> str:
         if len(items) > DIGEST_SECTION_MAX:
             out.append(f"…и ещё {len(items) - DIGEST_SECTION_MAX} (см. /orders)")
         out.append("")
+    out += site_block
     return "\n".join(out).rstrip()
 
 
@@ -321,7 +336,15 @@ def send_digest(chat_id: int, day_label: str) -> bool:
     if rows is None:
         print("[DIGEST] no DB / DB error — not sent")
         return False
-    for part in _chunks(build_digest(rows, day_label)):
+    site_leads = []
+    try:
+        from docubridge_site_leads import list_site_leads_since
+        got = list_site_leads_since(hours=24)
+        if got:
+            site_leads = got
+    except Exception as e:
+        print(f"[DIGEST] site leads skipped: {e}")
+    for part in _chunks(build_digest(rows, day_label, site_leads=site_leads)):
         bot.send_message(chat_id, part)
     return True
 
@@ -421,7 +444,7 @@ def can_manage(user_id) -> bool:
     return (bool(ncfg.admin_id()) and uid == ncfg.admin_id()) or uid in ncfg.manager_ids()
 
 
-GROUP_COMMANDS = {"chatid", "digest"}
+GROUP_COMMANDS = {"chatid", "digest", "sitelead", "siteleadstatus"}
 
 
 def update_allowed(update) -> bool:

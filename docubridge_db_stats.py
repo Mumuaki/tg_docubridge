@@ -80,6 +80,11 @@ def get_funnel_stats(days: int) -> Optional[Dict]:
                  GROUP BY state ORDER BY 2 DESC, 1""",
             (d,),
         )
+        site_leads = _rows(
+            cur,
+            f"SELECT COUNT(*) FROM site_leads WHERE created_at >= {since}",
+            (d,),
+        )[0][0]
         cur.close()
         return {
             "days": d,
@@ -91,6 +96,7 @@ def get_funnel_stats(days: int) -> Optional[Dict]:
             "reminders": int(reminders or 0),
             "by_route": [(r, int(n)) for r, n in by_route],
             "by_state": [(s, int(n)) for s, n in by_state],
+            "site_leads": int(site_leads or 0),
         }
 
     return _run("get_funnel_stats", _do, default=None)

@@ -537,7 +537,8 @@ class TestDigest(Base):
 
     def test_empty(self):
         self.assertEqual(nt.build_digest([], "21.11.2026"),
-                         "📋 Сводка DocuBridge 21.11.2026: за сутки заявок нет, необработанных нет.")
+                         "📋 Сводка DocuBridge 21.11.2026: за сутки заявок нет, необработанных нет.\n"
+                         "лиды с сайта: 0 (за 24 ч)")
 
     def test_lines(self):
         rows = [_ship("DB1", datetime(2026, 11, 20, 12, 29, tzinfo=UTC), True),
@@ -549,6 +550,7 @@ class TestDigest(Base):
         self.assertNotIn("DB3", text)
         self.assertNotIn("— л.", text)
         self.assertIn("время — Киев", text)
+        self.assertIn("лиды с сайта: 0 (за 24 ч)", text)
 
     def test_once_a_day_after_hour_budapest(self):
         db = self.with_db()
