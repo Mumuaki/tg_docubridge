@@ -83,12 +83,11 @@ def send_offer_message(chat_id: int, text: str) -> None:
 
 def quote_inline_keyboard(lang: str = "ru") -> InlineKeyboardMarkup:
     """Buttons under the quote message (same pattern as the offer); typed/old reply buttons still work."""
-    lang = lang if lang in BTN_QUOTE_APPLY else "ru"
     kb = InlineKeyboardMarkup()
-    kb.row(InlineKeyboardButton(BTN_QUOTE_APPLY[lang], callback_data=QUOTE_CB_APPLY))
-    kb.row(InlineKeyboardButton(BTN_QUOTE_MANAGER[lang], callback_data=QUOTE_CB_MANAGER))
-    kb.row(InlineKeyboardButton(BTN_QUOTE_BACK[lang], callback_data=QUOTE_CB_BACK),
-           InlineKeyboardButton(BTN_QUOTE_MENU[lang], callback_data=QUOTE_CB_MENU))
+    kb.row(InlineKeyboardButton(BTN_QUOTE_APPLY, callback_data=QUOTE_CB_APPLY))
+    kb.row(InlineKeyboardButton(BTN_QUOTE_MANAGER, callback_data=QUOTE_CB_MANAGER))
+    kb.row(InlineKeyboardButton(BTN_QUOTE_BACK, callback_data=QUOTE_CB_BACK),
+           InlineKeyboardButton(BTN_QUOTE_MENU, callback_data=QUOTE_CB_MENU))
     return kb
 
 

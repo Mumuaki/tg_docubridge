@@ -63,10 +63,9 @@ def is_due(row: dict, now: datetime) -> bool:
 
 def reminder_keyboard(state: str, lang: str):
     from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
-    lang = "uk" if lang == "uk" else "ru"
     kb = InlineKeyboardMarkup()
-    kb.row(InlineKeyboardButton(BTN_REMIND_GO[lang], callback_data=REMIND_CB_GO + state),
-           InlineKeyboardButton(BTN_REMIND_ASK[lang], callback_data=REMIND_CB_ASK + state))
+    kb.row(InlineKeyboardButton(BTN_REMIND_GO, callback_data=REMIND_CB_GO + state),
+           InlineKeyboardButton(BTN_REMIND_ASK, callback_data=REMIND_CB_ASK + state))
     return kb
 
 

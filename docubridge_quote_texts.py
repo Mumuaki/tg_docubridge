@@ -47,10 +47,11 @@ NOTE_UK = {
     "вес > 0,5 кг — стоимость по согласованию": "вага > 0,5 кг — вартість за домовленістю",
 }
 
-BTN_QUOTE_APPLY = {"ru": "✅ Оформить заявку", "uk": "✅ Оформити заявку"}
-BTN_QUOTE_MANAGER = {"ru": "💬 Спросить менеджера", "uk": "💬 Запитати менеджера"}
-BTN_QUOTE_BACK = {"ru": "← Назад", "uk": "← Назад"}
-BTN_QUOTE_MENU = {"ru": "В меню", "uk": "У меню"}
+# Button labels are Russian for every client (owner's decision); message texts follow the client's language.
+BTN_QUOTE_APPLY = "✅ Оформить заявку"
+BTN_QUOTE_MANAGER = "💬 Спросить менеджера"
+BTN_QUOTE_BACK = "← Назад"
+BTN_QUOTE_MENU = "В меню"
 
 MANAGER_PREFIX_UK = ("Менеджер: {manager} — напишіть у будь-який момент.\n"
                      "Оформлення збережено, можна продовжити тут.")
@@ -66,8 +67,9 @@ def quote_price_line(price: int, lang: str) -> str:
 
 
 # ---------- reminders ----------
-BTN_REMIND_GO = {"ru": "▶️ Продолжить", "uk": "▶️ Продовжити"}
-BTN_REMIND_ASK = {"ru": "💬 Есть вопрос", "uk": "💬 Є питання"}
+# Button labels are Russian for every client (owner's decision).
+BTN_REMIND_GO = "▶️ Продолжить"
+BTN_REMIND_ASK = "💬 Есть вопрос"
 
 REMINDER_GENERAL = {
     "ru": ("👋 Вы начали оформление доставки документов, но не закончили "
@@ -83,7 +85,7 @@ REMINDER_QUOTE = {
            "Если что-то непонятно, нажмите «Есть вопрос» — ответим в течение дня."),
     "uk": ("Розрахунок збережено: {price} євро за конверт до {max_g} г. "
            "Оформити заявку можна за хвилину. "
-           "Якщо щось незрозуміло, натисніть «Є питання» — відповімо протягом дня."),
+           "Якщо щось незрозуміло, натисніть «Есть вопрос» — відповімо протягом дня."),
 }
 STEP_TITLES_UK = {
     "route_offer": "пропозиція",

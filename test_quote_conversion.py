@@ -25,7 +25,7 @@ UK_CLOSING = "Щоб оформити, натисніть кнопку нижч�
 RU_REMIND_QUOTE = ("Расчёт сохранён: 140 евро за конверт до 500 г. Оформить заявку можно за минуту. "
                    "Если что-то непонятно, нажмите «Есть вопрос» — ответим в течение дня.")
 UK_REMIND_QUOTE = ("Розрахунок збережено: 140 євро за конверт до 500 г. Оформити заявку можна за хвилину. "
-                   "Якщо щось незрозуміло, натисніть «Є питання» — відповімо протягом дня.")
+                   "Якщо щось незрозуміло, натисніть «Есть вопрос» — відповімо протягом дня.")
 
 
 def cbs(markup):
@@ -82,7 +82,7 @@ class TestQuoteText(unittest.TestCase):
         self.assertEqual(labels(ru)[:2], ["✅ Оформить заявку", "💬 Спросить менеджера"])
         self.assertEqual(cbs(ru), list(qt.QUOTE_CALLBACKS))
         self.assertEqual(cbs(uk), list(qt.QUOTE_CALLBACKS))
-        self.assertEqual(labels(uk)[:2], ["✅ Оформити заявку", "💬 Запитати менеджера"])
+        self.assertEqual(labels(uk), ["✅ Оформить заявку", "💬 Спросить менеджера", "← Назад", "В меню"])
 
 
 class QuoteBase(Base):
@@ -126,7 +126,7 @@ class TestQuoteButtons(QuoteBase):
         self.to_quote(uk=True)
         text, markup = self.sent[-1]
         self.assertIn(UK_PRICE, text); self.assertTrue(text.endswith(UK_CLOSING))
-        self.assertEqual(labels(markup)[0], "✅ Оформити заявку")
+        self.assertEqual(labels(markup), ["✅ Оформить заявку", "💬 Спросить менеджера", "← Назад", "В меню"])
 
     def test_apply_button_equals_typed_button(self):
         self.to_quote()
@@ -355,7 +355,7 @@ class TestReminderTexts(unittest.TestCase):
         rem.send_reminder(12, "quote_shown")
         args, kw = self.send.call_args
         self.assertEqual(args[1], UK_REMIND_QUOTE)
-        self.assertEqual(labels(kw["reply_markup"]), ["▶️ Продовжити", "💬 Є питання"])
+        self.assertEqual(labels(kw["reply_markup"]), ["▶️ Продолжить", "💬 Есть вопрос"])
 
     def test_reminder_numbers_from_constants(self):
         with mock.patch.object(qt, "PRICE_ORDINARY_EUR", 150), mock.patch.object(qt, "ENVELOPE_MAX_G", 400):
