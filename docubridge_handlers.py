@@ -209,6 +209,18 @@ def _update_chat_id(update):
     return None
 
 
+def note_update_language(update) -> None:
+    """Remember the sender's Telegram language for RU/UA texts built from a chat id alone."""
+    from docubridge_clang import note_user
+    for attr in ("message", "edited_message", "callback_query"):
+        obj = getattr(update, attr, None)
+        if obj is not None and getattr(obj, "from_user", None) is not None:
+            chat_id = _update_chat_id(update)
+            if chat_id is not None and chat_id > 0:
+                note_user(chat_id, obj.from_user)
+            return
+
+
 def _handle_update_json(json_data) -> None:
     """Dedup (+ state prefetch in the same query) → process → mark processed.
     The mark is queued for the background writer; it is queued BEFORE the 200
@@ -227,6 +239,7 @@ def _handle_update_json(json_data) -> None:
         mark_update_processed(update_id)
         return
     print(f"[Webhook] Processing update_id: {update_id}")
+    note_update_language(update)
     try:
         if pre is not None:
             prefetch_state(chat_id, *pre[1])

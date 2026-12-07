@@ -11,6 +11,7 @@ from telebot.types import (
 )
 
 from docubridge_runtime import *  # noqa: F401,F403
+from docubridge_quote_texts import *  # noqa: F401,F403
 
 def main_menu() -> ReplyKeyboardMarkup:
     kb = ReplyKeyboardMarkup(resize_keyboard=True)
@@ -53,6 +54,18 @@ def offer_inline_keyboard() -> InlineKeyboardMarkup:
     return kb
 
 
+def _send_with_inline(chat_id: int, text: str, kb: InlineKeyboardMarkup) -> None:
+    sent = bot.send_message(chat_id, text, reply_markup=ReplyKeyboardRemove())
+    mid = getattr(sent, "message_id", None)
+    if isinstance(mid, int):
+        try:
+            bot.edit_message_reply_markup(chat_id, mid, reply_markup=kb)
+            return
+        except Exception as e:
+            print(f"[Offer] edit_message_reply_markup failed: {e}")
+    bot.send_message(chat_id, text, reply_markup=kb)
+
+
 def send_offer_message(chat_id: int, text: str) -> None:
     """Send offer (or an offer-step follow-up) with inline buttons.
 
@@ -65,16 +78,22 @@ def send_offer_message(chat_id: int, text: str) -> None:
     Does not touch later reply keyboards (phone request_contact, cities, …):
     those are sent by their own steps after the user leaves the offer.
     """
-    kb = offer_inline_keyboard()
-    sent = bot.send_message(chat_id, text, reply_markup=ReplyKeyboardRemove())
-    mid = getattr(sent, "message_id", None)
-    if isinstance(mid, int):
-        try:
-            bot.edit_message_reply_markup(chat_id, mid, reply_markup=kb)
-            return
-        except Exception as e:
-            print(f"[Offer] edit_message_reply_markup failed: {e}")
-    bot.send_message(chat_id, text, reply_markup=kb)
+    _send_with_inline(chat_id, text, offer_inline_keyboard())
+
+
+def quote_inline_keyboard(lang: str = "ru") -> InlineKeyboardMarkup:
+    """Buttons under the quote message (same pattern as the offer); typed/old reply buttons still work."""
+    lang = lang if lang in BTN_QUOTE_APPLY else "ru"
+    kb = InlineKeyboardMarkup()
+    kb.row(InlineKeyboardButton(BTN_QUOTE_APPLY[lang], callback_data=QUOTE_CB_APPLY))
+    kb.row(InlineKeyboardButton(BTN_QUOTE_MANAGER[lang], callback_data=QUOTE_CB_MANAGER))
+    kb.row(InlineKeyboardButton(BTN_QUOTE_BACK[lang], callback_data=QUOTE_CB_BACK),
+           InlineKeyboardButton(BTN_QUOTE_MENU[lang], callback_data=QUOTE_CB_MENU))
+    return kb
+
+
+def send_quote_message(chat_id: int, text: str, lang: str = "ru") -> None:
+    _send_with_inline(chat_id, text, quote_inline_keyboard(lang))
 
 
 def _nav_row(kb: ReplyKeyboardMarkup, back: bool = True) -> ReplyKeyboardMarkup:
@@ -156,40 +175,54 @@ def route_line(data: Dict) -> str:
     )
 
 
-def format_quote_message(data: Dict) -> str:
+def _uk_route(text: str) -> str:
+    for ru, uk in COUNTRY_UK.items():
+        text = text.replace(ru, uk)
+    return text
+
+
+def format_quote_message(data: Dict, lang: str = "ru") -> str:
+    lang = "uk" if lang == "uk" else "ru"
+    L = QUOTE_LABELS[lang]
     q = compute_quote(data)
     if q["price_eur"] is not None:
-        price_line = f"Ориентировочная стоимость: €{q['price_eur']} (конверт до {ENVELOPE_MAX_G} г)"
+        price_line = quote_price_line(q["price_eur"], lang)
     else:
-        price_line = "Ориентировочная стоимость: по согласованию"
+        price_line = QUOTE_PRICE_OVER[lang]
 
     if q.get("eta_working"):
-        eta_line = f"Срок: ориентировочно {q['eta_working']} рабочих дней"
+        eta_line = L["eta"].format(n=q["eta_working"])
     else:
-        eta_line = "Срок: требует подтверждения маршрута"
+        eta_line = L["eta_none"]
 
     vol_parts = []
     if data.get("pages_a4"):
-        vol_parts.append(f"{data['pages_a4']} л. A4")
+        vol_parts.append(f"{data['pages_a4']} {L['pages']}")
     if data.get("weight_grams"):
-        vol_parts.append(f"≈ {data['weight_grams']} г")
+        vol_parts.append(f"≈ {data['weight_grams']} {L['g']}")
     vol_line = ", ".join(vol_parts) if vol_parts else "—"
 
-    notes = f"\nПримечание: {q['notes']}" if q.get("notes") else ""
+    note = q.get("notes")
+    if note and lang == "uk":
+        note = NOTE_UK.get(note, note)
+    notes = f"\n{L['note']}: {note}" if note else ""
+
+    role = role_label(data.get("role") or "sender")
+    route = route_line(data)
+    if lang == "uk":
+        role, route = ROLE_UK.get(role, role), _uk_route(route)
 
     return (
-        "📋 Предварительный расчёт\n\n"
-        f"Роль: {role_label(data.get('role') or 'sender')}\n"
-        f"Маршрут: {route_line(data)}\n"
-        f"Тип документа: {data.get('doc_type', '—')}\n"
-        f"Объём: {vol_line}\n"
+        f"{L['title']}\n\n"
+        f"{L['role']}: {role}\n"
+        f"{L['route']}: {route}\n"
+        f"{L['doc']}: {data.get('doc_type', '—')}\n"
+        f"{L['vol']}: {vol_line}\n"
         "\n"
         f"{price_line}\n"
         f"{eta_line}"
         f"{notes}\n\n"
-        "Цена от городов не зависит. Контакты пока не нужны. "
-        "Нажмите «Оформить заявку» — уточним города и контакт для карточки заказа, "
-        "или «В меню»."
+        f"{quote_closing(lang)}"
     )
 
 

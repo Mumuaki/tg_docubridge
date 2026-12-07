@@ -8,6 +8,7 @@ from unittest import mock
 from test_ads_start_help import Base, CHAT, m, h, fun
 import docubridge_admin as adm
 import docubridge_reminders as rem
+from datetime import datetime, timezone
 import docubridge_db_reminders as dbr
 import docubridge_db_pool_a as pa
 import docubridge_flow_dialog_post as fpost
@@ -267,39 +268,46 @@ class TestEditAndFinish(FunnelBase):
 
 
 class TestReminders(unittest.TestCase):
+    NOON = datetime(2026, 12, 8, 10, 30, tzinfo=timezone.utc)      # 12:30 Kyiv
+
     def setUp(self):
-        self.p = mock.patch.object(rem, "prompt_step"); self.prompt = self.p.start()
+        self.p = mock.patch.object(rem.bot, "send_message"); self.send = self.p.start()
+        self.p2 = mock.patch.object(rem, "save_message"); self.p2.start()
 
     def tearDown(self):
-        self.p.stop()
+        self.p.stop(); self.p2.stop()
 
-    def test_sends_once_with_prefix(self):
+    def test_sends_once_short_text_with_inline_buttons_not_the_step(self):
         rows = [{"chat_id": 11, "state": "ask_phone", "data": {"from_country": "Украина"}}]
         with mock.patch.object(rem, "find_reminder_candidates", return_value=rows) as f, \
                 mock.patch.object(rem, "claim_reminder", return_value=True) as c, \
+                mock.patch.object(rem, "prompt_step", create=True) as prompt, \
                 mock.patch.object(rem, "ADMIN_CHAT_ID", 0):
-            self.assertEqual(rem.run_reminders_once(), 1)
+            self.assertEqual(rem.run_reminders_once(self.NOON), 1)
         f.assert_called_once_with(rem.REMIND_STATES, rem.REMIND_AFTER_MIN, 48)
         c.assert_called_once_with(11, "ask_phone")
-        args, kw = self.prompt.call_args
-        self.assertEqual(args[:2], (11, "ask_phone"))
-        self.assertIn("не закончили", kw["prefix"]); self.assertIn("телефон", kw["prefix"])
+        prompt.assert_not_called()                      # step is re-sent only by «Продолжить»
+        args, kw = self.send.call_args
+        self.assertEqual(args[0], 11)
+        self.assertIn("не закончили", args[1]); self.assertIn("телефон", args[1])
+        self.assertEqual([b.callback_data for row in kw["reply_markup"].keyboard for b in row],
+                         ["rem:go:ask_phone", "rem:ask:ask_phone"])
 
     def test_already_claimed_or_admin_skipped(self):
         rows = [{"chat_id": 11, "state": "ask_name", "data": {}}, {"chat_id": 99, "state": "ask_name", "data": {}}]
         with mock.patch.object(rem, "find_reminder_candidates", return_value=rows), \
                 mock.patch.object(rem, "claim_reminder", return_value=False) as c, \
                 mock.patch.object(rem, "ADMIN_CHAT_ID", 99):
-            self.assertEqual(rem.run_reminders_once(), 0)
+            self.assertEqual(rem.run_reminders_once(self.NOON), 0)
         c.assert_called_once_with(11, "ask_name")
-        self.prompt.assert_not_called()
+        self.send.assert_not_called()
 
     def test_send_failure_is_swallowed(self):
-        self.prompt.side_effect = RuntimeError("bot was blocked by the user")
+        self.send.side_effect = RuntimeError("bot was blocked by the user")
         rows = [{"chat_id": 11, "state": "confirm", "data": {}}]
         with mock.patch.object(rem, "find_reminder_candidates", return_value=rows), \
                 mock.patch.object(rem, "claim_reminder", return_value=True):
-            self.assertEqual(rem.run_reminders_once(), 0)
+            self.assertEqual(rem.run_reminders_once(self.NOON), 0)
 
     def test_states_and_window(self):
         self.assertNotIn("completed", rem.REMIND_STATES)

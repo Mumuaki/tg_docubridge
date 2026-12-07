@@ -98,7 +98,7 @@ class TestButtons(Base):
         h.start(msg("/start ua_ru"))
         for t in (m.BTN_CALC, "Свидетельство", "40 листов"):
             h.any_text(msg(t))
-        self.assertIn("€140", self.sent[-1][0])
+        self.assertIn("140 евро за конверт до 500 г", self.sent[-1][0])
         self.assertNotIn("€145", self.sent[-1][0])
         self.assertNotIn("срочн", self.sent[-1][0].lower())
 
@@ -122,7 +122,7 @@ class TestPriceBeforeCities(Base):
         self.assertEqual(st, "quote_shown")
         self.assertNotIn("from_city", data)
         q = self.sent[-1][0]
-        self.assertIn("€140", q)
+        self.assertIn("140 евро за конверт до 500 г", q)
         self.assertIn("Украина → Беларусь", q)
         self.assertNotIn("None", q)
         h.any_text(msg(m.BTN_APPLY))

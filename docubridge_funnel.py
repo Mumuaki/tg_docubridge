@@ -10,6 +10,7 @@ from typing import Dict, Optional
 from docubridge_runtime import *  # noqa: F401,F403
 from docubridge_keyboards import *  # noqa: F401,F403
 from docubridge_flow_steps import *  # noqa: F401,F403
+from docubridge_clang import get_lang as get_client_lang
 
 FUNNEL_STATES = {
     "ask_doc_type", "ask_volume", "quote_shown",
@@ -48,11 +49,7 @@ MANAGER_INLINE_TEXT = (
     "Менеджер: {manager} — напишите в любой момент.\n"
     "Оформление сохранено, можно продолжить здесь."
 )
-REMINDER_TEXT = (
-    "👋 Вы начали оформление доставки документов, но не закончили "
-    "(остановились на шаге «{step}»).\n"
-    "Всё сохранено — продолжим с того же места?"
-)
+REMINDER_TEXT = REMINDER_GENERAL["ru"]   # RU/UA variants: docubridge_quote_texts
 PHONE_HELP = (
     "Не получилось распознать номер. Напишите его полностью, например:\n"
     "• +380 67 123 45 67 или 067 123 45 67\n"
@@ -101,8 +98,11 @@ def prompt_step(chat_id: int, state: str, data: Dict, prefix: Optional[str] = No
                 "(или напишите: «300 г», «40 листов»). ~1 лист A4 ≈ 6 г.")
         kb = volume_keyboard()
     elif state == "quote_shown":
-        text = format_quote_message(data)
-        kb = quote_keyboard()
+        lang = get_client_lang(chat_id)
+        text = format_quote_message(data, lang)
+        kb = None   # inline buttons are attached by send_quote_message below
+        if lang == "uk" and prefix and prefix.strip().startswith("Менеджер:"):
+            head = MANAGER_PREFIX_UK.format(manager=MANAGER_CONTACT) + "\n\n"
     elif state == "ask_from_city":
         text = (f"Шаг 1 из {APPLY_TOTAL} · Оформляем заявку ({fc} → {tc}).\n"
                 "Из какого города отправляем? Выберите кнопкой или напишите свой город.")
@@ -129,6 +129,9 @@ def prompt_step(chat_id: int, state: str, data: Dict, prefix: Optional[str] = No
         kb = edit_keyboard()
     msg = head + text
     save_message(chat_id, None, msg)
+    if state == "quote_shown":
+        send_quote_message(chat_id, msg, lang)
+        return
     bot.send_message(chat_id, msg, reply_markup=kb)
 
 
@@ -303,3 +306,124 @@ def handle_funnel(chat_id: int, text: str, state: str, data: Dict) -> bool:
         return False  # confirm / cancel handled in docubridge_flow_dialog_post
 
     return False
+
+
+# ------------ inline buttons: quote message and reminders ------------
+# Each press is routed through handle_funnel() with the same text the old reply button sends, so
+# the callback and the typed button always lead to the same place. A press that no longer matches
+# the chat's current step is ignored (and its buttons removed): no crash, no duplicate order.
+
+_recent_presses = {}
+_RECENT_WINDOW_S = 8.0
+
+
+def _is_repeat(chat_id: int, message_id, data: str) -> bool:
+    """Same button on the same message twice within a few seconds (double tap)."""
+    import time
+    now = time.monotonic()
+    for k in [k for k, t in _recent_presses.items() if now - t > _RECENT_WINDOW_S]:
+        _recent_presses.pop(k, None)
+    key = (chat_id, message_id, data)
+    if key in _recent_presses:
+        return True
+    _recent_presses[key] = now
+    return False
+
+
+def _drop_buttons(call) -> None:
+    try:
+        bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id, reply_markup=None)
+    except Exception as e:  # message too old / already edited — harmless
+        print(f"[Funnel] drop buttons skipped: {e}")
+
+
+def _answer(call, text: Optional[str] = None) -> None:
+    try:
+        bot.answer_callback_query(call.id, text) if text else bot.answer_callback_query(call.id)
+    except Exception as e:
+        print(f"[Funnel] answer_callback_query failed: {e}")
+
+
+def _stale(call, chat_id: int) -> None:
+    _answer(call, STALE_BUTTON[get_client_lang(chat_id)])
+    _drop_buttons(call)
+
+
+@bot.callback_query_handler(func=lambda c: (c.data or "") in QUOTE_CALLBACKS)
+def quote_cb(call):
+    chat = getattr(getattr(call, "message", None), "chat", None)
+    if chat is None or getattr(chat, "type", "private") != "private":
+        _answer(call)
+        return
+    chat_id = chat.id
+    state, data = get_state(chat_id)
+    action = call.data
+    if state == DB_ERROR_STATE:
+        _answer(call)
+        send_db_error(chat_id)
+        return
+    if state != "quote_shown":
+        _stale(call, chat_id)
+        return
+    if _is_repeat(chat_id, call.message.message_id, action):
+        _answer(call)
+        return
+    _answer(call)
+    data = dict(data or {})
+    print(f"[Funnel] chat={chat_id} quote button {action}")
+    _drop_buttons(call)
+    if action == QUOTE_CB_APPLY:
+        handle_funnel(chat_id, BTN_APPLY, state, data)
+    elif action == QUOTE_CB_MANAGER:
+        handle_funnel(chat_id, MENU_MANAGER, state, data)
+    elif action == QUOTE_CB_BACK:
+        handle_funnel(chat_id, BTN_BACK, state, data)
+    else:
+        go_menu(chat_id)
+
+
+def _reminder_target(call):
+    """(chat_id, state_in_button, current_state, data) or None when the press must be ignored."""
+    chat = getattr(getattr(call, "message", None), "chat", None)
+    if chat is None or getattr(chat, "type", "private") != "private":
+        _answer(call)
+        return None
+    prefix = REMIND_CB_GO if call.data.startswith(REMIND_CB_GO) else REMIND_CB_ASK
+    btn_state = call.data[len(prefix):]
+    state, data = get_state(chat.id)
+    if state == DB_ERROR_STATE:
+        _answer(call)
+        send_db_error(chat.id)
+        return None
+    if state != btn_state or state not in REMIND_STATES:
+        _stale(call, chat.id)
+        return None
+    if _is_repeat(chat.id, call.message.message_id, call.data):
+        _answer(call)
+        return None
+    _answer(call)
+    _drop_buttons(call)
+    return chat.id, state, dict(data or {})
+
+
+@bot.callback_query_handler(func=lambda c: (c.data or "").startswith(REMIND_CB_GO))
+def reminder_go_cb(call):
+    """«▶️ Продолжить»: only now the whole step is sent again."""
+    got = _reminder_target(call)
+    if got:
+        chat_id, state, data = got
+        print(f"[Funnel] chat={chat_id} reminder continue on {state}")
+        prompt_step(chat_id, state, data)
+
+
+@bot.callback_query_handler(func=lambda c: (c.data or "").startswith(REMIND_CB_ASK))
+def reminder_ask_cb(call):
+    """«💬 Есть вопрос»: same as «Связаться с менеджером» on this step."""
+    got = _reminder_target(call)
+    if got:
+        chat_id, state, data = got
+        print(f"[Funnel] chat={chat_id} reminder question on {state}")
+        if state in FUNNEL_STATES:
+            handle_funnel(chat_id, MENU_MANAGER, state, data)
+        else:   # route_offer: the same call the typed button makes in docubridge_flow_dialog_pre
+            prompt_step(chat_id, state, data, prefix=MANAGER_INLINE_TEXT.format(manager=MANAGER_CONTACT))

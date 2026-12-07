@@ -5,35 +5,99 @@ kept awake by UptimeRobot → a daemon thread checking every few minutes is enou
 Env (optional):
   DOCUBRIDGE_REMINDERS=0          — disable
   DOCUBRIDGE_REMIND_AFTER_MIN=90  — idle minutes before the reminder
+
+The reminder is a short message with «▶️ Продолжить» / «💬 Есть вопрос»; the step itself is sent
+again only when «Продолжить» is pressed (docubridge_funnel.reminder_go_cb).
+Quiet hours: a reminder that would go out 21:00–09:00 Europe/Kyiv waits until 10:00 Kyiv.
 """
 import os
 import threading
 import time
+from datetime import datetime, timedelta, timezone
+from typing import Optional
 
 from docubridge_runtime import *  # noqa: F401,F403
-from docubridge_funnel import REMIND_STATES, REMINDER_TEXT, STEP_TITLES_RU, prompt_step
+from docubridge_funnel import REMIND_STATES, STEP_TITLES_RU
+from docubridge_clang import get_lang as get_client_lang
+from docubridge_helpers import _display_tz
+from docubridge_quote_texts import reminder_text, BTN_REMIND_GO, BTN_REMIND_ASK, REMIND_CB_GO, REMIND_CB_ASK
 
 REMIND_AFTER_MIN = int(os.getenv("DOCUBRIDGE_REMIND_AFTER_MIN", "90") or 90)
 REMIND_MAX_AGE_H = 48  # older stuck chats (e.g. the old city-first funnel) are never pinged
 CHECK_EVERY_S = 300
+QUIET_FROM_H = 21     # Europe/Kyiv: no reminders from 21:00 …
+QUIET_TO_H = 9        # … until 09:00; those that fell into the night go out at RESUME_H
+RESUME_H = 10
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def in_quiet_hours(when: datetime) -> bool:
+    h = when.astimezone(_display_tz()).hour
+    return h >= QUIET_FROM_H or h < QUIET_TO_H
+
+
+def reminder_send_time(due: datetime) -> datetime:
+    """Earliest moment a reminder that became due at `due` may be sent (aware datetimes).
+    Due in 21:00–09:00 Kyiv → 10:00 Kyiv (next morning when due after 21:00)."""
+    tz = _display_tz()
+    local = due.astimezone(tz)
+    if local.hour >= QUIET_FROM_H:
+        local = local + timedelta(days=1)
+    elif local.hour >= QUIET_TO_H:
+        return due
+    return local.replace(hour=RESUME_H, minute=0, second=0, microsecond=0)
+
+
+def is_due(row: dict, now: datetime) -> bool:
+    """Idle long enough (the query guarantees it) and the quiet-hours rule allows sending now."""
+    if in_quiet_hours(now):
+        return False
+    updated = row.get("updated_at")
+    if updated is None or getattr(updated, "tzinfo", None) is None:
+        return True
+    return now >= reminder_send_time(updated + timedelta(minutes=REMIND_AFTER_MIN))
+
+
+def reminder_keyboard(state: str, lang: str):
+    from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
+    lang = "uk" if lang == "uk" else "ru"
+    kb = InlineKeyboardMarkup()
+    kb.row(InlineKeyboardButton(BTN_REMIND_GO[lang], callback_data=REMIND_CB_GO + state),
+           InlineKeyboardButton(BTN_REMIND_ASK[lang], callback_data=REMIND_CB_ASK + state))
+    return kb
+
+
+def send_reminder(chat_id: int, state: str) -> None:
+    """Short text + two inline buttons. The step itself is NOT re-sent here."""
+    lang = get_client_lang(chat_id, allow_db=True)
+    text = reminder_text(state, lang, STEP_TITLES_RU)
+    save_message(chat_id, None, text)
+    bot.send_message(chat_id, text, reply_markup=reminder_keyboard(state, lang))
 
 
 def reminders_enabled() -> bool:
     return os.getenv("DOCUBRIDGE_REMINDERS", "1").strip().lower() not in {"0", "false", "no", "off"}
 
 
-def run_reminders_once() -> int:
+def run_reminders_once(now: Optional[datetime] = None) -> int:
     """Send due reminders; returns how many were sent."""
+    now = now or _now()
+    if in_quiet_hours(now):
+        return 0          # nothing is claimed: the chats stay candidates and go out at 10:00 Kyiv
     sent = 0
     for row in find_reminder_candidates(REMIND_STATES, REMIND_AFTER_MIN, REMIND_MAX_AGE_H):
-        chat_id, state, data = int(row["chat_id"]), row["state"], dict(row.get("data") or {})
+        chat_id, state = int(row["chat_id"]), row["state"]
         if ADMIN_CHAT_ID and chat_id == int(ADMIN_CHAT_ID):
+            continue
+        if not is_due(row, now):
             continue
         if not claim_reminder(chat_id, state):
             continue
         try:
-            prompt_step(chat_id, state, data,
-                        prefix=REMINDER_TEXT.format(step=STEP_TITLES_RU.get(state, state)))
+            send_reminder(chat_id, state)
             sent += 1
             print(f"[Remind] chat={chat_id} reminded on {state}")
         except Exception as e:  # user blocked the bot, etc. — already marked, never retried

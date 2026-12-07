@@ -27,7 +27,7 @@ def find_reminder_candidates(states: Sequence[str], idle_minutes: int, max_age_h
         cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
         cur.execute(
             """
-            SELECT us.chat_id, us.state, us.data
+            SELECT us.chat_id, us.state, us.data, us.updated_at
               FROM user_state us
              WHERE us.state = ANY(%s)
                AND us.updated_at <  NOW() - (%s * INTERVAL '1 minute')
