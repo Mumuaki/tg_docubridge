@@ -18,12 +18,6 @@ REMIND_CB_GO = "rem:go:"      # + state
 REMIND_CB_ASK = "rem:ask:"    # + state
 
 # ---------- quote message ----------
-# First sentence of the closing paragraph is a separate constant: the owner may change it
-# (the tariff is flat today; whether the price depends on anything else is being clarified).
-QUOTE_PRICE_BASIS = {
-    "ru": "Цена зависит от веса конверта.",
-    "uk": "Ціна залежить від ваги конверта.",
-}
 QUOTE_CLOSING = {
     "ru": "Чтобы оформить, нажмите кнопку ниже: спросим города, имя и телефон, это около минуты.",
     "uk": "Щоб оформити, натисніть кнопку нижче: запитаємо міста, ім'я та телефон, це близько хвилини.",
@@ -64,7 +58,7 @@ STALE_BUTTON = {"ru": "Эта кнопка уже неактуальна.", "uk"
 
 
 def quote_closing(lang: str) -> str:
-    return f"{QUOTE_PRICE_BASIS[lang]} {QUOTE_CLOSING[lang]}"
+    return QUOTE_CLOSING[lang]
 
 
 def quote_price_line(price: int, lang: str) -> str:

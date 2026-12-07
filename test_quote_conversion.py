@@ -20,10 +20,8 @@ DATA = {"role": "sender", "from_country": "Украина", "to_country": "Ро�
 
 RU_PRICE = "Стоимость: 140 евро за конверт до 500 г, независимо от количества листов."
 UK_PRICE = "Вартість: 140 євро за конверт до 500 г, незалежно від кількості аркушів."
-RU_CLOSING = ("Цена зависит от веса конверта. Чтобы оформить, нажмите кнопку ниже: "
-              "спросим города, имя и телефон, это около минуты.")
-UK_CLOSING = ("Ціна залежить від ваги конверта. Щоб оформити, натисніть кнопку нижче: "
-              "запитаємо міста, ім'я та телефон, це близько хвилини.")
+RU_CLOSING = "Чтобы оформить, нажмите кнопку ниже: спросим города, имя и телефон, это около минуты."
+UK_CLOSING = "Щоб оформити, натисніть кнопку нижче: запитаємо міста, ім'я та телефон, це близько хвилини."
 RU_REMIND_QUOTE = ("Расчёт сохранён: 140 евро за конверт до 500 г. Оформить заявку можно за минуту. "
                    "Если что-то непонятно, нажмите «Есть вопрос» — ответим в течение дня.")
 UK_REMIND_QUOTE = ("Розрахунок збережено: 140 євро за конверт до 500 г. Оформити заявку можна за хвилину. "
@@ -71,13 +69,13 @@ class TestQuoteText(unittest.TestCase):
         self.assertNotIn("140 евро", t)
         self.assertIn("за домовленістю", kbd.format_quote_message(heavy, "uk"))
 
-    def test_first_sentence_is_a_separate_constant(self):
-        self.assertEqual(qt.QUOTE_PRICE_BASIS["ru"], "Цена зависит от веса конверта.")
-        self.assertEqual(qt.QUOTE_PRICE_BASIS["uk"], "Ціна залежить від ваги конверта.")
-        with mock.patch.dict(qt.QUOTE_PRICE_BASIS, {"ru": "Тариф единый."}):
-            t = kbd.format_quote_message(DATA)
-        self.assertTrue(t.endswith("Тариф единый. Чтобы оформить, нажмите кнопку ниже: "
-                                   "спросим города, имя и телефон, это около минуты."))
+    def test_closing_has_no_price_basis_sentence(self):
+        self.assertFalse(hasattr(qt, "QUOTE_PRICE_BASIS"))
+        self.assertEqual(qt.quote_closing("ru"), RU_CLOSING)
+        self.assertEqual(qt.quote_closing("uk"), UK_CLOSING)
+        for lang, needle in (("ru", "вес"), ("uk", "ваг")):
+            self.assertNotIn(needle, kbd.format_quote_message(DATA, lang).splitlines()[-1])
+        self.assertTrue(kbd.format_quote_message(DATA).endswith("\n\n" + RU_CLOSING))
 
     def test_inline_keyboard(self):
         ru, uk = kbd.quote_inline_keyboard("ru"), kbd.quote_inline_keyboard("uk")
