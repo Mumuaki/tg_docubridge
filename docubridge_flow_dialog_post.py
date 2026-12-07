@@ -30,7 +30,7 @@ def handle_answer_post(chat_id: int, text: str, state: str, data: Dict) -> None:
             return
 
         ticket = create_shipment(chat_id, data)
-        print(f"[Ticket] chat={chat_id} create_shipment -> {ticket or 'FAILED'} ref={data.get('ref') or '-'}")
+        print(f"[Ticket] chat={chat_id} create_shipment -> {ticket or 'FAILED'} ref={data.get('ref') or '-'} source={data.get('source_key') or '-'}")
         if not ticket:
             print(f"[Ticket] create_shipment failed for chat {chat_id} — no ticket issued")
             notify_admin_order_failed(chat_id, data)

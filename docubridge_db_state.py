@@ -10,6 +10,7 @@ import psycopg2.extras
 
 from docubridge_config import DB_URL
 from docubridge_helpers import generate_ticket_candidate
+from docubridge_db_source import cached_source, funnel_event_args, EVENT_CTE, attach_source
 from docubridge_db_pool import get_conn, return_conn, db_run, discard_conn, RETRYABLE_DB_ERRORS
 from docubridge_db_pool_a import begin_transaction
 
@@ -120,10 +121,12 @@ def get_state(chat_id: int) -> Tuple[str, Dict]:
 
 def set_state(chat_id: int, state: str, data: Optional[Dict] = None) -> bool:
     """Upsert state; retried once on a fresh connection. Returns True on success."""
-    print(f"[Funnel] chat={chat_id} state={state}")
+    src = cached_source(chat_id)
+    print(f"[Funnel] chat={chat_id} state={state}" + (f" src={src}" if src else ""))
     if not DB_URL:
         return True
     payload = json.dumps(data or {}, ensure_ascii=False)
+    ev_args = funnel_event_args(chat_id, state, data)   # None = no event for this state / table not ready
     for attempt in (1, 2):
         conn = None
         try:
@@ -131,8 +134,12 @@ def set_state(chat_id: int, state: str, data: Optional[Dict] = None) -> bool:
             if not conn:
                 raise RuntimeError("no DB connection")
             cur = conn.cursor()
+            # The funnel event rides in the SAME statement (data-modifying CTE): no extra round trip.
+            # A failed first attempt retries without it, so an event can never block the state write.
+            with_ev = ev_args is not None and attempt == 1
             cur.execute(
-                """
+                (EVENT_CTE if with_ev else "")
+                + """
                 INSERT INTO user_state (chat_id, state, data, updated_at)
                 VALUES (%s, %s, %s, NOW())
                 ON CONFLICT (chat_id) DO UPDATE
@@ -140,7 +147,7 @@ def set_state(chat_id: int, state: str, data: Optional[Dict] = None) -> bool:
                       data  = COALESCE(EXCLUDED.data, user_state.data),
                       updated_at = NOW()
                 """,
-                (int(chat_id), state, payload),
+                (ev_args if with_ev else ()) + (int(chat_id), state, payload),
             )
             conn.commit()
             cur.close()
@@ -189,6 +196,8 @@ def create_shipment(chat_id: int, payload: Dict) -> Optional[str]:
         ticket = generate_ticket_candidate()
         payload["ticket"] = ticket
         return ticket
+
+    attach_source(chat_id, payload)   # first-touch source → order payload (best effort, never raises)
 
     def _do(conn):
         begin_transaction(conn)   # shipment + lead + event: all or nothing

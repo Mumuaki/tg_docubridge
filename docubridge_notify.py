@@ -323,7 +323,20 @@ def send_digest(chat_id: int, day_label: str) -> bool:
         return False
     for part in _chunks(build_digest(rows, day_label)):
         bot.send_message(chat_id, part)
+    _send_source_block(chat_id)
     return True
+
+
+def _send_source_block(chat_id: int) -> None:
+    """Compact «traffic sources, last 24 h» message after the digest; never fails the digest."""
+    try:
+        from docubridge_db_source import get_source_stats
+        from docubridge_source import format_source_lines
+        block = format_source_lines(get_source_stats(1) or [], 1, detail=False)
+        if block:
+            bot.send_message(chat_id, "\n".join(block))
+    except Exception as e:
+        print(f"[DIGEST] source block skipped: {e}")
 
 
 def cfg_db_url():

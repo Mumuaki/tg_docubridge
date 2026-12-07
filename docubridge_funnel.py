@@ -168,10 +168,12 @@ def handle_funnel(chat_id: int, text: str, state: str, data: Dict) -> bool:
         data.pop("edit_return", None)
         data.pop("doc_other", None)
         print(f"[Funnel] chat={chat_id} back {state} -> {BACK_OF[state]}")
+        record_funnel_event(chat_id, "back", {"from": state, "to": BACK_OF[state]})
         prompt_step(chat_id, BACK_OF[state], data)
         return True
     if s == MENU_MANAGER:
         print(f"[Funnel] chat={chat_id} manager contact on {state} (state kept)")
+        record_funnel_event(chat_id, "manager_contact", {"state": state})
         prompt_step(chat_id, state, data, prefix=MANAGER_INLINE_TEXT.format(manager=MANAGER_CONTACT))
         return True
     if s == MENU_ALLOWED:

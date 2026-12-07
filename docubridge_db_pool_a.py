@@ -395,4 +395,10 @@ def ensure_tables() -> bool:
     ok = bool(db_run("ensure_tables", _do, default=False,
                      getconn=lambda: get_conn(), putconn=lambda c: return_conn(c)))
     print("[DB] ensure_tables OK" if ok else "[DB] ensure_tables FAILED (will retry later)")
+    if ok:
+        try:   # traffic-source tables (own DDL, own module); a failure here never fails startup
+            from docubridge_db_source import ensure_source_tables
+            ensure_source_tables()
+        except Exception as e:
+            print(f"[Source] ensure_source_tables error: {e}")
     return ok

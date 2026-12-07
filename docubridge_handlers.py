@@ -16,6 +16,7 @@ from docubridge_runtime import *  # noqa: F401,F403
 from docubridge_keyboards import *  # noqa: F401,F403
 from docubridge_flow import *  # noqa: F401,F403
 from docubridge_funnel import prompt_step
+from docubridge_source import parse_start_payload
 from docubridge_reminders import start_reminder_thread, reminder_health
 from docubridge_sheets import start_sheets_thread, sheets_health
 import docubridge_admin as _admin  # noqa: F401  (registers admin handlers before catch-all)
@@ -33,11 +34,15 @@ def start(message):
     ref = parts[1].strip() if len(parts) > 1 else None
     action = resolve_start_payload(ref)
     username = getattr(getattr(message, "from_user", None), "username", None)
+    link = parse_start_payload(ref)
     print(
         f"[Start] chat_id={message.chat.id} payload={ref or '-'} "
-        f"username={('@' + username) if username else '-'} kind={action.get('kind')}"
+        f"username={('@' + username) if username else '-'} kind={action.get('kind')} "
+        f"source={link.source_key} source_kind={link.source_kind} route={link.route_key or '-'}"
     )
     record_start_event(message.chat.id, ref, username)
+    lang_code = getattr(getattr(message, "from_user", None), "language_code", None)
+    record_first_touch(message.chat.id, ref, lang_code)
 
     if action.get("kind") == "route":
         start_send_flow(
@@ -54,7 +59,10 @@ def start(message):
         data["ref"] = ref
         data["start_payload"] = ref
     set_state(message.chat.id, "greeting", data)
-    send_hub(message.chat.id, from_showcase=bool(ref and action.get("kind") == "menu"))
+    # «Вы пришли с витрины» only for the old site links; ads/groups/partners/refs get the plain menu
+    showcase_kinds = {"showcase", "site", "seo", "unknown"}
+    send_hub(message.chat.id, from_showcase=bool(ref and action.get("kind") == "menu"
+                                                 and link.source_kind in showcase_kinds))
 
 
 def send_hub(chat_id: int, from_showcase: bool = False):
