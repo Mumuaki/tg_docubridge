@@ -26,6 +26,8 @@ import docubridge_notify as _notify  # noqa: F401  (/chatid, /digest, my_chat_me
 import docubridge_handoff as _handoff  # noqa: F401  (attachments, «Что дальше» buttons)
 from docubridge_notify import start_notify_thread, notify_health, update_allowed
 from docubridge_db_notify import ensure_notify_tables
+import docubridge_site_leads as _site_leads  # noqa: F401  (/sitelead, /siteleadstatus)
+from docubridge_site_leads import ensure_site_leads_tables
 
 # ------------ Handlers ------------
 
@@ -393,7 +395,7 @@ def ensure_started(force: bool = False) -> dict:
         return startup_status()  # another thread is starting right now
     try:
         if _startup["pid"] != pid:
-            _startup.update(pid=pid, tables=False, webhook=False, notify=False, last_try=0.0)
+            _startup.update(pid=pid, tables=False, webhook=False, notify=False, site_leads=False, last_try=0.0)
         now = time.time()
         if not force and now - _startup["last_try"] < STARTUP_RETRY_S:
             return startup_status()
@@ -424,6 +426,11 @@ def ensure_started(force: bool = False) -> dict:
                 _startup["notify"] = ensure_notify_tables()
             except Exception as e:
                 print(f"[Startup] notify tables error: {e}")
+        if _startup["tables"] and not _startup.get("site_leads"):
+            try:
+                _startup["site_leads"] = ensure_site_leads_tables()
+            except Exception as e:
+                print(f"[Startup] site_leads tables error: {e}")
         try:
             if _startup.get("notify"):
                 start_notify_thread()   # lead notify outbox + daily digest
