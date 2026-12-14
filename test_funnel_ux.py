@@ -29,7 +29,7 @@ class TestOfferFirst(Base):
             h.start(msg(f"/start {key}"))
             text, kb = self.sent[0]
             self.assertEqual(len(self.sent), 1)
-            for w in ("от €140", "10–14", "паспорта", "ID-карты", "военные билеты"):
+            for w in ("конверте до 500 г", "10–14", "паспорта", "ID-карты", "военные билеты"):
                 self.assertIn(w, text)
             self.assertIsInstance(kb, m.InlineKeyboardMarkup)
             self.assertEqual(kb_texts(kb), [m.BTN_CALC, m.MENU_ALLOWED, m.BTN_MENU])
@@ -50,7 +50,7 @@ class TestOfferFirst(Base):
     def test_question_on_offer(self):
         h.start(msg("/start ua_ru")); self.sent.clear()
         h.any_text(msg("а сколько стоит?"))
-        self.assertIn("€140", self.texts())
+        self.assertNotIn("€", self.texts())
         self.assertEqual(self.states[CHAT][0], "route_offer")
 
     def test_menu_route_choice_offer(self):
@@ -105,7 +105,7 @@ class TestButtons(Base):
     def test_offer_has_no_urgent_tariff(self):
         h.start(msg("/start ua_ru"))
         text = " ".join(x[0] for x in self.sent).lower()
-        self.assertIn("€140", text)
+        self.assertNotIn("€", text)
         self.assertNotIn("€145", text)
         self.assertNotIn("срочно", text)
 
@@ -146,7 +146,7 @@ class TestPriceBeforeCities(Base):
             st, data = self.states[CHAT]
             self.assertEqual(st, "ask_from_city")
             self.assertNotIn("from_city", data)
-        self.assertIn("€140", self.texts())
+        self.assertNotIn("€", self.texts())
         self.assertIn("Из какого города", self.sent[-1][0])
         h.any_text(msg("Киев")); h.any_text(msg("сколько дней идёт?"))
         self.assertEqual(self.states[CHAT][0], "ask_to_city")
@@ -231,7 +231,7 @@ class TestOfferInline(Base):
     def test_question_on_offer_keeps_inline(self):
         h.start(msg("/start ua_ru")); self.sent.clear()
         h.any_text(msg("а сколько стоит?"))
-        self.assertIn("€140", self.texts())
+        self.assertNotIn("€", self.texts())
         self.assertEqual(self.states[CHAT][0], "route_offer")
         self.assertIsInstance(self.sent[-1][1], m.InlineKeyboardMarkup)
         self.assertEqual(kb_cbs(self.sent[-1][1]), [m.OFFER_CB_CALC, m.OFFER_CB_ALLOWED, m.OFFER_CB_MENU])

@@ -22,9 +22,9 @@ RU_PRICE = "Стоимость: 140 евро за конверт до 500 г, н
 UK_PRICE = "Вартість: 140 євро за конверт до 500 г, незалежно від кількості аркушів."
 RU_CLOSING = "Чтобы оформить, нажмите кнопку ниже: спросим города, имя и телефон, это около минуты."
 UK_CLOSING = "Щоб оформити, натисніть кнопку нижче: запитаємо міста, ім'я та телефон, це близько хвилини."
-RU_REMIND_QUOTE = ("Расчёт сохранён: 140 евро за конверт до 500 г. Оформить заявку можно за минуту. "
+RU_REMIND_QUOTE = ("Расчёт сохранён. Оформить заявку можно за минуту. "
                    "Если что-то непонятно, нажмите «Есть вопрос» — ответим в течение дня.")
-UK_REMIND_QUOTE = ("Розрахунок збережено: 140 євро за конверт до 500 г. Оформити заявку можна за хвилину. "
+UK_REMIND_QUOTE = ("Розрахунок збережено. Оформити заявку можна за хвилину. "
                    "Якщо щось незрозуміло, натисніть «Есть вопрос» — відповімо протягом дня.")
 
 
@@ -357,10 +357,13 @@ class TestReminderTexts(unittest.TestCase):
         self.assertEqual(args[1], UK_REMIND_QUOTE)
         self.assertEqual(labels(kw["reply_markup"]), ["▶️ Продолжить", "💬 Есть вопрос"])
 
-    def test_reminder_numbers_from_constants(self):
+    def test_quote_reminder_has_no_price(self):
         with mock.patch.object(qt, "PRICE_ORDINARY_EUR", 150), mock.patch.object(qt, "ENVELOPE_MAX_G", 400):
             rem.send_reminder(11, "quote_shown")
-        self.assertIn("150 евро за конверт до 400 г", self.send.call_args[0][1])
+        text = self.send.call_args[0][1]
+        self.assertEqual(text, RU_REMIND_QUOTE)
+        for w in ("150", "140", "евро", "євро", "€"):
+            self.assertNotIn(w, text)
 
     def test_general_text_ru_and_uk(self):
         rem.send_reminder(11, "ask_phone")

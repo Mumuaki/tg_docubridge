@@ -97,7 +97,7 @@ class TestStart(Base):
             self.assertEqual(st, "route_offer")
             self.assertEqual((data["from_country"], data["to_country"]), (fc, tc))
             self.assertIn(f"Маршрут: {fc} → {tc}", self.texts())
-            self.assertIn("от €140", self.texts())
+            self.assertNotIn("€", self.texts())   # price only on the quote screen
             self.assertNotIn("Из какого города", self.texts())
 
     def test_hub_button_enters_route(self):
@@ -151,7 +151,7 @@ class TestHelpFallback(Base):
         for t in ("Рассчитать точно", "Диплом / аттестат", "до 300 г"):
             h.any_text(msg(t))
         self.assertEqual(self.states[CHAT][0], "quote_shown")
-        self.assertIn("€140", self.texts())
+        self.assertIn("Стоимость: 140 евро за конверт до 500 г", self.sent[-1][0])
 
     def test_military_id_rejected(self):
         h.start(msg("/start ua_by"))

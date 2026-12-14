@@ -91,7 +91,8 @@ class TestWhatNextByOrigin(Base):
         self.assertIn("2. Оплата: 100% предоплата после того, как документы поступят в Братиславу.", thanks)
         self.assertLess(thanks.index("Передача документов"), thanks.index("Оплата"))
         self.assertLess(thanks.index("Оплата"), thanks.index("Статусы"))
-        self.assertIn("€140 (конверт до 500 г)", terms)
+        self.assertNotIn("€", terms)   # price only on the quote screen
+        self.assertNotIn("Стоимость", terms)
         self.assertIn("10–14 рабочих дней", terms)
         self.assertIn("своими силами и за свой счёт в Словакию", terms)
         self.assertIn("100% после поступления документов в Братиславу", terms)
@@ -131,9 +132,9 @@ class TestWhatNextByOrigin(Base):
         self.say(m.BTN_APPLY, "Киев", "Минск", "✅ Ірина Коваль", "067 123 45 67")
         self.confirm()
         thanks, terms, _ = self.client_msgs()[-3:]
-        self.assertIn("Стоимость: обсуждается с менеджером (вес больше 0,5 кг) — он ответит в течение 24 часов.", thanks)
-        self.assertNotIn("€", thanks.split("Стоимость:")[1].split("\n")[0])
-        self.assertIn("обсуждается с менеджером", terms)
+        self.assertNotIn("€", thanks)
+        self.assertNotIn("Стоимость", thanks)
+        self.assertNotIn("€", terms)
         self.assertTrue(any("вес больше 0,5 кг" in c for c in self.group_cards()))
 
     def test_no_invented_payment_facts(self):
@@ -247,7 +248,7 @@ class TestHandoff24h(Base):
     def test_discount_on_step_keeps_step_no_ai(self):
         self.to_quote(); self.say(m.BTN_APPLY, "а скидку дадите?")
         self.assertEqual(self.state(), "ask_from_city")
-        self.assertIn("по тарифу: €140 за конверт", self.last()[0]); self.assertIn("в течение 24 часов", self.last()[0])
+        self.assertIn("Ваш вопрос о стоимости передал менеджеру", self.last()[0]); self.assertNotIn("€", self.last()[0]); self.assertIn("в течение 24 часов", self.last()[0])
         self.fai_m.assert_not_called(); self.ai_m.assert_not_called()
         cards = self.group_cards()
         self.assertEqual(len(cards), 1); self.assertIn("просьба о скидке", cards[0])
@@ -564,7 +565,8 @@ class TestLanguage(Base):
     def test_ukrainian_handoff_and_language_code(self):
         self.states[CHAT] = ("greeting", {})
         self.say("дайте знижку")
-        self.assertIn("Вартість рахується за тарифом", self.client_msgs()[-1])
+        self.assertIn("Ваше питання про вартість передав менеджеру", self.client_msgs()[-1])
+        self.assertNotIn("€", self.client_msgs()[-1])
         L.reset()
         ho.next_steps_cb(cb("ns:hand:DB7777", user=NS(id=CHAT, username="u", language_code="uk")))
         self.assertIn("📨 Передача документів за заявкою DB7777", self.client_msgs()[-1])
@@ -579,7 +581,8 @@ class TestLanguage(Base):
 class TestAiPromptAndDdl(unittest.TestCase):
     def test_prompt(self):
         p = rt.AI_SYSTEM_PROMPT
-        for w in ("€140", "500 г", "10–14", "паспорта", "Скидок", "по-украински", "Братиславу",
+        self.assertNotIn("€", p)
+        for w in ("сам цену не называй", "10–14", "паспорта", "Скидок", "по-украински", "Братиславу",
                   "Москве", "Адрес даёт менеджер", "только после поступления документов", rt.AI_UNKNOWN_MARK):
             self.assertIn(w, p)
 

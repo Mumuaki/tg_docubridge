@@ -80,10 +80,10 @@ REMINDER_GENERAL = {
            "Усе збережено — продовжимо з того самого місця?"),
 }
 REMINDER_QUOTE = {
-    "ru": ("Расчёт сохранён: {price} евро за конверт до {max_g} г. "
+    "ru": ("Расчёт сохранён. "
            "Оформить заявку можно за минуту. "
            "Если что-то непонятно, нажмите «Есть вопрос» — ответим в течение дня."),
-    "uk": ("Розрахунок збережено: {price} євро за конверт до {max_g} г. "
+    "uk": ("Розрахунок збережено. "
            "Оформити заявку можна за хвилину. "
            "Якщо щось незрозуміло, натисніть «Есть вопрос» — відповімо протягом дня."),
 }
@@ -102,6 +102,6 @@ STEP_TITLES_UK = {
 
 def reminder_text(state: str, lang: str, step_titles_ru: Dict[str, str]) -> str:
     if state == "quote_shown":
-        return REMINDER_QUOTE[lang].format(price=PRICE_ORDINARY_EUR, max_g=ENVELOPE_MAX_G)
+        return REMINDER_QUOTE[lang]
     titles = STEP_TITLES_UK if lang == "uk" else step_titles_ru
     return REMINDER_GENERAL[lang].format(step=titles.get(state, state))

@@ -192,7 +192,8 @@ class TestOffStepQuestions(FunnelBase):
     def test_price_question_on_name_canned(self):
         self.to_quote(); self.say(m.BTN_APPLY, "Киев", "Минск", "сколько стоит?")
         self.assertEqual(self.state(), "ask_name")
-        self.assertIn("€140", self.last()[0])
+        self.assertIn("стоимость бот покажет в расчёте", self.last()[0])
+        self.assertNotIn("€", self.last()[0])
         self.fai_m.assert_not_called()
 
     def test_question_on_phone_and_quote_and_confirm(self):
@@ -252,8 +253,9 @@ class TestEditAndFinish(FunnelBase):
                 mock.patch.object(fpost, "notify_admin_lead"), mock.patch.object(fpost, "export_shipment_async"):
             self.say(m.BTN_CONFIRM)
         t = self.sent[-3][0]
-        for w in ("DB777", "Что дальше", "Оплата", "Передача документов", "/track", "€140"):
+        for w in ("DB777", "Что дальше", "Оплата", "Передача документов", "/track"):
             self.assertIn(w, t)
+        self.assertNotIn("€", t)
         self.assertNotIn("Менеджер свяжется", t)
         self.assertIn("DB777", self.last()[0])
         self.assertEqual(self.state(), "completed")

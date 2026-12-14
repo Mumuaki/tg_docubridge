@@ -86,7 +86,7 @@ def client_reply(reason: str, ticket: Optional[str] = None, lang: str = "ru") ->
     tail = t("ho_tail", lang, ticket=ticket) if ticket else ""
     kw = dict(manager=MANAGER_CONTACT, rt=ns.rt(lang), tail=tail)
     if reason == "discount":
-        return t("ho_discount", lang, price=PRICE_ORDINARY_EUR, max_g=ENVELOPE_MAX_G, **kw)
+        return t("ho_discount", lang, **kw)
     if reason == "attachment":
         return t("ho_attachment", lang, **kw)
     return t("ho_human", lang, **kw)

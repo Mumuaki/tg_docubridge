@@ -15,7 +15,7 @@ from docubridge_config import MANAGER_CONTACT
 import docubridge_payment_config as pcfg
 from docubridge_texts import t, STATUS_UK
 from docubridge_helpers import (
-    compute_quote, ENVELOPE_MAX_G, PRICE_ORDINARY_EUR, TRACK_STATUS_RU, normalize_status,
+    compute_quote, TRACK_STATUS_RU, normalize_status,
 )
 
 NS_CB_PREFIX = "ns"                 # ns:<action>:<ticket>
@@ -36,13 +36,6 @@ def _quote(data: Dict) -> Dict:
     return compute_quote(data or {})
 
 
-def price_line(data: Dict, lang: str = "ru") -> str:
-    q = _quote(data)
-    if q.get("price_eur") is not None:
-        return t("price", lang, price=q["price_eur"], max_g=ENVELOPE_MAX_G)
-    return t("price_over", lang, rt=rt(lang))
-
-
 def eta_line(data: Dict, lang: str = "ru") -> str:
     q = _quote(data)
     return t("eta", lang, eta=q["eta_working"]) if q.get("eta_working") else t("eta_none", lang)
@@ -50,18 +43,16 @@ def eta_line(data: Dict, lang: str = "ru") -> str:
 
 def thanks_text(ticket: str, route: str, data: Dict, lang: str = "ru") -> str:
     o = origin(data)
-    return t("thanks", lang, ticket=ticket, route=route, price_line=price_line(data, lang),
+    return t("thanks", lang, ticket=ticket, route=route,
              eta_line=eta_line(data, lang), handover=pcfg.handover_text(o, lang),
              pct=pcfg.PREPAYMENT_PERCENT, arrival=pcfg.arrival(o, lang), manager=MANAGER_CONTACT)
 
 
 def terms_text(ticket: str, data: Dict, lang: str = "ru") -> str:
     q, o = _quote(data), origin(data)
-    price_short = (t("price_short", lang, price=q["price_eur"], max_g=ENVELOPE_MAX_G)
-                   if q.get("price_eur") is not None else t("price_short_over", lang))
     eta_short = (t("eta_short", lang, eta=q["eta_working"]) if q.get("eta_working")
                  else t("eta_short_none", lang))
-    return t("terms", lang, ticket=ticket, price_short=price_short, eta_short=eta_short,
+    return t("terms", lang, ticket=ticket, eta_short=eta_short,
              ship_to=pcfg.ship_to(o, lang) or t("ship_to_any", lang),
              pct=pcfg.PREPAYMENT_PERCENT, arrival=pcfg.arrival(o, lang))
 

@@ -227,14 +227,13 @@ def format_quote_message(data: Dict, lang: str = "ru") -> str:
 
 def format_confirm_summary(data: Dict) -> str:
     q = compute_quote(data)
-    price = f"€{q['price_eur']}" if q["price_eur"] is not None else "по согласованию"
     return (
         "Проверьте заявку (последний шаг):\n\n"
         f"Роль: {role_label(data.get('role') or 'sender')}\n"
         f"Маршрут: {route_line(data)}\n"
         f"Документ: {data.get('doc_type')}\n"
         f"Объём: {data.get('pages_a4') or '—'} л. / ≈ {data.get('weight_grams') or 0} г\n"
-        f"Оценка: {price}; срок {q.get('eta_working') or '—'} раб. дней\n"
+        f"Срок: {q.get('eta_working') or '—'} раб. дней\n"
         f"Имя: {data.get('name')}\n"
         f"Телефон: {data.get('phone')}\n\n"
         "Всё верно? Нажмите «Подтвердить». "

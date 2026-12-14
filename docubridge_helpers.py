@@ -244,8 +244,7 @@ def is_step_question(text: Optional[str]) -> bool:
 def route_offer_text(from_country: str, to_country: str) -> str:
     return (
         f"Маршрут: {from_country} → {to_country}\n\n"
-        f"📦 Доставка бумажных документов — от €{PRICE_ORDINARY_EUR} "
-        f"(конверт до {ENVELOPE_MAX_G} г).\n"
+        f"📦 Доставка бумажных документов в конверте до {ENVELOPE_MAX_G} г.\n"
         f"⏱ Срок: ~{ETA_RANGE} рабочих дней.\n"
         "❌ Не принимаем: паспорта, ID-карты, военные билеты.\n\n"
         "Нажмите «Рассчитать точно» — 2 коротких вопроса кнопками, "
@@ -255,7 +254,7 @@ def route_offer_text(from_country: str, to_country: str) -> str:
 
 def step_question_answer() -> str:
     return (
-        f"Коротко: от €{PRICE_ORDINARY_EUR} за конверт до {ENVELOPE_MAX_G} г, "
+        f"Коротко: стоимость бот покажет в расчёте (кнопка «Рассчитать точно»), "
         f"срок ~{ETA_RANGE} рабочих дней; "
         "больше 0,5 кг — по согласованию. Паспорта, ID-карты и военные билеты не принимаем."
     )

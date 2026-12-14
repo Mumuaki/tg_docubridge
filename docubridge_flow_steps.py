@@ -60,7 +60,7 @@ def start_send_flow(
 
 
 def show_route_offer(chat_id: int, data: Dict[str, Any]):
-    """First message on a route: offer + «от €140» + ban list, then «Рассчитать точно»."""
+    """First message on a route: offer + ban list (no price: DB-8), then «Рассчитать точно»."""
     set_state(chat_id, "route_offer", data)
     msg = route_offer_text(data["from_country"], data["to_country"])
     save_message(chat_id, None, msg)
