@@ -13,6 +13,7 @@ import test_ads_start_help  # noqa: F401  (sets SKIP_STARTUP env, imports app)
 import docubridge_db_pool_a as pa
 import docubridge_db_state as dbs
 import docubridge_reminders as rem
+from datetime import datetime, timezone
 import docubridge_handlers as h
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -230,8 +231,9 @@ class TestReminderThread(unittest.TestCase):
         rows = [{"chat_id": 42, "state": "ask_name", "data": {}}]
         with mock.patch.object(rem, "find_reminder_candidates", return_value=rows), \
                 mock.patch.object(rem, "claim_reminder", side_effect=claim), \
-                mock.patch.object(rem, "prompt_step") as prompt, mock.patch.object(rem, "ADMIN_CHAT_ID", 0):
-            ws = [threading.Thread(target=rem.run_reminders_once) for _ in range(6)]
+                mock.patch.object(rem, "send_reminder") as prompt, mock.patch.object(rem, "ADMIN_CHAT_ID", 0):
+            noon = datetime(2026, 12, 8, 10, 30, tzinfo=timezone.utc)   # outside quiet hours
+            ws = [threading.Thread(target=rem.run_reminders_once, args=(noon,)) for _ in range(6)]
             [w.start() for w in ws]; [w.join() for w in ws]
         self.assertEqual(prompt.call_count, 1)
 
