@@ -234,7 +234,7 @@ def build_row(chat_id: int, payload: Dict, price_eur: Optional[int] = None,
         "" if price_eur is None else price_eur, p.get("name", ""),
         # leading ' keeps "+380…" as text
         ("'" + p["phone"]) if p.get("phone") else "",
-        p.get("ref") or p.get("start_payload") or "", status_ru,
+        p.get("source_key") or p.get("ref") or p.get("start_payload") or "", status_ru,
         _fmt_utc(updated_at or created_at), comment or "",
     ]
     if is_test_chat(chat_id):

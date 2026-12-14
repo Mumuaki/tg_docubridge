@@ -5,6 +5,8 @@ import re
 import secrets
 from typing import Optional, Dict, Tuple, List
 
+from docubridge_source import parse_start_payload
+
 ALLOWED_ROUTES = [
     ("Украина", "Россия"),
     ("Украина", "Беларусь"),
@@ -107,17 +109,17 @@ def normalize_start_payload(payload: Optional[str]) -> str:
 def resolve_start_payload(payload: Optional[str]) -> Dict:
     """Map /start deep-link payload to an action.
 
+    The payload may be a route (ua_ru), a traffic source (tg_ads_3, partner_x …) or both
+    (ua_ru__tg_ads_3) — see docubridge_source. Only the route decides the action.
+
     Returns:
       {"kind": "welcome"} — bare /start
-      {"kind": "menu"} — dokumenty or unknown (caller still saves ref)
+      {"kind": "menu"} — source-only, dokumenty or unknown (caller still saves ref)
       {"kind": "route", "from_country", "to_country", "role"} — open quote-first on route
     """
-    key = normalize_start_payload(payload)
-    if not key:
+    if not normalize_start_payload(payload):
         return {"kind": "welcome"}
-    if key == "dokumenty":
-        return {"kind": "menu"}
-    route = START_PAYLOAD_ROUTES.get(key)
+    route = START_PAYLOAD_ROUTES.get(parse_start_payload(payload).route_key or "")
     if route:
         return {
             "kind": "route",

@@ -93,4 +93,8 @@ def get_funnel_stats(days: int) -> Optional[Dict]:
             "by_state": [(s, int(n)) for s, n in by_state],
         }
 
-    return _run("get_funnel_stats", _do, default=None)
+    res = _run("get_funnel_stats", _do, default=None)
+    if res is not None:
+        from docubridge_db_source import get_source_stats   # separate queries: a failure leaves the rest intact
+        res["by_source"] = get_source_stats(days) or []
+    return res
