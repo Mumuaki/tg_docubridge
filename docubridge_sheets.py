@@ -330,6 +330,31 @@ def _append_if_missing(row: list) -> str:
     return with_retry(f"append {row[0]}", _do)
 
 
+def export_row_if_missing(row: list) -> str:
+    """Append `row` unless column A already has this ticket. Returns 'appended' or 'exists'."""
+    return _append_if_missing(row)
+
+
+def update_existing_status(ticket: str, status_ru: str, comment: Optional[str] = None) -> Optional[int]:
+    """Update status / updated / comment of an existing ticket row. None if the row is missing.
+    Does not invent a row from shipments — site-form tickets use this on purpose."""
+    from gspread.utils import rowcol_to_a1
+
+    def _do(ws):
+        r = _ticket_row(ws, ticket)
+        if not r:
+            return None
+        last_col = COMMENT_COL if comment else UPDATED_COL
+        values = [status_ru, _now()] + ([comment] if comment else [])
+        ws.batch_update([{
+            "range": f"{rowcol_to_a1(r, STATUS_COL)}:{rowcol_to_a1(r, last_col)}",
+            "values": [values],
+        }], value_input_option="USER_ENTERED")
+        return r
+
+    return with_retry(f"status {ticket}", _do)
+
+
 def _update_notify(ticket: str, value: str):
     def _do(ws):
         if not _notify_col_ready(ws):
@@ -374,6 +399,13 @@ def sync_pending_once(limit: int = SYNC_BATCH) -> int:
             done += 1
         elif sheets_health() == "error":
             break
+    site_done = 0
+    try:
+        from docubridge_site_leads import sync_pending_site_leads
+        site_done = sync_pending_site_leads(limit)
+    except Exception as e:
+        print(f"[Sheets] site-lead outbox error: {_short(e)}")
+    done += site_done
     if done:
         print(f"[Sheets] outbox: exported {done}")
     return done
