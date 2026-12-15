@@ -269,6 +269,15 @@ def notify_admin_lead(source_chat_id: int, payload: Dict):
     return notify_new_lead(source_chat_id, payload, admin_override=ADMIN_CHAT_ID)
 
 
+def profile_label_for_card(chat_id: int, payload: Dict) -> str:
+    try:
+        from docubridge_profile import client_label
+        return client_label(chat_id, None, (payload or {}).get("tg_name"))
+    except Exception as e:
+        print(f"[Profile] label failed: {e}")
+        return "—"
+
+
 def notify_admin_order_failed(source_chat_id: int, payload: Dict):
     """Alert admin that a confirmed order could not be saved (no ticket issued)."""
     if not ADMIN_CHAT_ID:
@@ -278,10 +287,12 @@ def notify_admin_order_failed(source_chat_id: int, payload: Dict):
         lines = [
             "⚠️ Ошибка сохранения заявки (номер клиенту НЕ выдан)",
             f"Chat ID: {source_chat_id}",
+            f"Telegram: {profile_label_for_card(source_chat_id, payload)}",
             f"Маршрут: {route_line(payload)}",
             f"Имя: {payload.get('name', '—')}",
             f"Телефон: {payload.get('phone', '—')}",
             "Проверьте БД и свяжитесь с клиентом.",
+            f"Ответить клиенту: /reply {source_chat_id} ",
         ]
         import docubridge_notify_cfg as ncfg
         bot.send_message(ncfg.notify_target(ADMIN_CHAT_ID), "\n".join(lines))

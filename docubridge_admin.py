@@ -46,6 +46,7 @@ def format_order_card(row: Dict, events) -> str:
     lines = [
         f"Заявка {row.get('ticket')}",
         f"Chat ID: {row.get('chat_id')}",
+        f"Telegram: {profile_label_for_card(row.get('chat_id'), p)}",
         f"Создана: {_fmt_dt(row.get('created_at'))} ({DISPLAY_TZ_LABEL})",
         f"Обновлена: {_fmt_dt(row.get('updated_at'))} ({DISPLAY_TZ_LABEL})",
         "",
@@ -61,6 +62,8 @@ def format_order_card(row: Dict, events) -> str:
         f"Последний вход по ссылке: {p.get('ref') or p.get('start_payload') or '—'}",
         "",
         format_track_message(row, events),
+        "",
+        f"Ответить клиенту: /reply {row.get('chat_id')} ",
     ]
     return "\n".join(lines)
 

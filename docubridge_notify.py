@@ -61,6 +61,7 @@ def build_lead_card(source_chat_id: int, payload: Dict, created_at=None, test: b
         head,
         f"Ticket: {payload.get('ticket', '—')}",
         f"Chat ID: {source_chat_id}",
+        f"Telegram: {_client_label(source_chat_id, payload)}",
         f"Time: {ts}",
         f"Source/ref: {ref}",
         "",
@@ -74,8 +75,18 @@ def build_lead_card(source_chat_id: int, payload: Dict, created_at=None, test: b
         "",
         f"Имя: {payload.get('name', '—')}",
         f"Телефон: {payload.get('phone', '—')}",
+        f"Ответить клиенту: /reply {source_chat_id} ",
     ]
     return "\n".join(lines)
+
+
+def _client_label(chat_id: int, payload: Dict) -> str:
+    try:
+        from docubridge_profile import client_label
+        return client_label(chat_id, None, payload.get("tg_name"))
+    except Exception as e:
+        print(f"[Profile] label failed: {e}")
+        return "—"
 
 
 def email_subject(payload: Dict) -> str:
@@ -457,12 +468,12 @@ def can_manage(user_id) -> bool:
     return (bool(ncfg.admin_id()) and uid == ncfg.admin_id()) or uid in ncfg.manager_ids()
 
 
-GROUP_COMMANDS = {"chatid", "digest", "sitelead", "siteleadstatus"}
+GROUP_COMMANDS = {"chatid", "digest", "sitelead", "siteleadstatus", "reply"}
 
 
 def update_allowed(update) -> bool:
     """Non-private chats never reach the client funnel: only status buttons and
-    /chatid, /digest from admin/managers pass; my_chat_member always passes."""
+    /chatid, /digest, /reply from admin/managers pass; my_chat_member always passes."""
     for attr in ("message", "edited_message"):
         m = getattr(update, attr, None)
         if m is None:

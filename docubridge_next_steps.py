@@ -206,6 +206,7 @@ def address_card(ticket: str, payload: Dict, who: str, chat_id: int, accepted_at
         f"Язык клиента: {'UA' if lang == 'uk' else 'RU'}",
         f"Условия приняты: {accepted_at}",
         f"Карточка заявки: /order {ticket}",
+        f"Ответить клиенту: /reply {chat_id} ",
     ]
     return "\n".join(lines)
 
@@ -244,6 +245,38 @@ def track_hint(status: Optional[str], data: Optional[Dict] = None, lang: str = "
 
 
 # ------------ FAQ intents answered without AI ------------
+
+# Holidays: canned answer, no handoff card. Conservative stems (RU / UA).
+HOLIDAY_RE = re.compile(
+    r"праздни|праздник"                       # праздники, праздничные дни, в праздник
+    r"|нов(?:ый|ого|ом|ым)\s+год|новогодн"      # Новый год, новогодние
+    r"|рождеств"                              # Рождество, рождественские
+    r"|свят(?:а|о|кові|ковий|кових|ковими|ам|ами|ах)?\b|святков"   # UA: свята, святкові дні
+    r"|нов(?:ий|ого|ому|им)\s+р[іi]к"          # Новий рік
+    r"|різдв"
+)
+HOLIDAY_TEXT = {
+    "ru": ("Здравствуйте! В праздничные дни наш офис и офисы партнёров не работают. "
+           "Движутся только отправления, которые уже выехали из пунктов накопления и сортировки "
+           "и ещё не доехали до следующего пункта."),
+    "uk": ("Вітаємо! У святкові дні наш офіс і офіси партнерів не працюють. "
+           "Рухаються лише відправлення, які вже виїхали з пунктів накопичення та сортування "
+           "і ще не доїхали до наступного пункту."),
+}
+
+
+def is_holiday_question(text: Optional[str]) -> bool:
+    return bool(HOLIDAY_RE.search((text or "").lower()))
+
+
+def holiday_answer(lang: str = "ru") -> str:
+    """Env override DOCUBRIDGE_HOLIDAY_TEXT / DOCUBRIDGE_HOLIDAY_TEXT_UK (same pattern as handover texts)."""
+    import os
+    lang = "uk" if lang == "uk" else "ru"
+    env = ((os.getenv("DOCUBRIDGE_HOLIDAY_TEXT_UK") if lang == "uk" else None)
+           or os.getenv("DOCUBRIDGE_HOLIDAY_TEXT") or "").strip()
+    return env.replace("\\n", "\n") if env else HOLIDAY_TEXT[lang]
+
 
 ADDRESS_RE = re.compile(r"адрес|куда (?:отправ|присыл|слать|высыл)|куди (?:надісл|відправ|надсил)")
 PAYMENT_RE = re.compile(r"оплат|оплач|реквизит|реквізит|заплат|платить|платити|сплат|плачу|предоплат|передоплат"

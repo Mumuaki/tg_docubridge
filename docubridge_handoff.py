@@ -114,7 +114,7 @@ def build_handoff_card(chat_id: int, reason: str, text: Optional[str], state: Op
         head,
         f"Ticket: {ticket or '—'}",
         f"Chat ID: {chat_id}",
-        f"Клиент: {_who(user) if user is not None else (data.get('name') or data.get('tg_name') or '—')}",
+        f"Клиент: {_client(chat_id, user, data)}",
         f"Шаг: {_STEP_RU.get(state or '', state or '—')}",
     ]
     if data.get("from_country") and data.get("to_country"):
@@ -125,7 +125,30 @@ def build_handoff_card(chat_id: int, reason: str, text: Optional[str], state: Op
     if extra:
         lines.append(extra)
     lines.append(f"Карточка заявки: /order {ticket}" if ticket else "Заявки нет.")
+    lines.append(reply_hint(chat_id))
     return "\n".join(lines)
+
+
+def _client(chat_id: int, user, data: Dict) -> str:
+    """«@username Имя Фамилия» from from_user / remembered profile; else the order name."""
+    if user is not None:
+        who = _who(user)
+        if who != "—":
+            try:
+                from docubridge_profile import client_label
+                return client_label(chat_id, user, allow_db=False)
+            except Exception:
+                return who
+    try:
+        from docubridge_profile import client_label
+        return client_label(chat_id, None, data.get("name") or data.get("tg_name"))
+    except Exception as e:
+        print(f"[Profile] label failed: {e}")
+        return data.get("name") or data.get("tg_name") or "—"
+
+
+def reply_hint(chat_id: int) -> str:
+    return f"Ответить клиенту: /reply {chat_id} "
 
 
 def _claim(chat_id: int, scope: str, reason: str, ticket: Optional[str], window_min: int) -> bool:
@@ -232,6 +255,10 @@ def handle_special_text(chat_id: int, text: str, state: Optional[str], data: Dic
     if _is_button(s) or state == "await_track":
         return False
     lang = lang_mod.get_lang(chat_id, user)
+    if ns.is_holiday_question(s):
+        # Canned holiday answer in the client's language; the step is kept, no handoff card.
+        reply_keep_step(chat_id, ns.holiday_answer(lang), state, data)
+        return True
     reason = detect_handoff(s)
     if reason:
         ticket = data.get("ticket")
@@ -375,7 +402,7 @@ def terms_cb(call):
     if first:
         target = _target(chat_id)
         if target:
-            who = _who(user) if user is not None else (payload.get("name") or "—")
+            who = _client(chat_id, user, payload or {})
             when = fmt_local(at, label=True) if at else (fmt_local(datetime.now(timezone.utc), label=True)
                                                         + " (БД недоступна — согласие не сохранено)")
             card = ns.address_card(ticket, payload, who, chat_id, when, lang)

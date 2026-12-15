@@ -27,6 +27,7 @@ import docubridge_handoff as _handoff  # noqa: F401  (attachments, «Что да
 from docubridge_notify import start_notify_thread, notify_health, update_allowed
 from docubridge_db_notify import ensure_notify_tables
 import docubridge_site_leads as _site_leads  # noqa: F401  (/sitelead, /siteleadstatus)
+import docubridge_reply as _reply  # noqa: F401  (/reply from admin/managers, before catch-all)
 from docubridge_site_leads import ensure_site_leads_tables
 
 # ------------ Handlers ------------
@@ -230,6 +231,8 @@ def note_update_language(update) -> None:
             chat_id = _update_chat_id(update)
             if chat_id is not None and chat_id > 0:
                 note_user(chat_id, obj.from_user)
+                from docubridge_profile import note_user as note_profile
+                note_profile(chat_id, obj.from_user)
             return
 
 
